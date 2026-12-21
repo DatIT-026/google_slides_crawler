@@ -1,150 +1,102 @@
 # Google Slides Crawler (GSC)
 
-A browser extension that exports Google Slides images and optional speaker notes into a single A4 PDF for offline study.
+GSC is a browser extension for Chrome and Microsoft Edge that saves a Google Slides presentation as a single A4 PDF. For offline study, the PDF can include speaker notes below each slide.
 
-![Google Slides Crawler popup](img/gsc_image_1.png)
+[Quick start](#quick-start) · [Documentation](#documentation) · [How it works](#how-it-works) · [Testing](#testing) · [Known limitations](#known-limitations)
 
-[Features](#features) | [Quick start](#quick-start) | [How it works](#how-it-works) | [Documentation](#documentation)
-
-## Why GSC?
-
-When studying from online presentations, I wanted to keep the slides and their speaker notes together in a document that I could read offline. GSC automates that process from the presentation's HTML view.
-
-The current extension is a personal project focused on a small export workflow. It does not need a separate backend, database or Google Cloud API key.
-
-## Features
-
-- Detect slide image URLs and speaker notes from the Google Slides HTML presentation page.
-- Include or exclude speaker note text using the popup option.
-- Create an A4 portrait PDF with numbered slides and wrapped notes. Long notes continue on additional pages.
-- Retrieve slide images concurrently with up to 6 workers and preserve their collected order.
-- Show export progress and display an image placeholder if a collected image cannot be retrieved or decoded.
-- Request a local PDF download using the presentation title as the filename.
-
-## Technology
-
-| Technology | Purpose |
-| --- | --- |
-| JavaScript | Extraction, export logic and popup state |
-| HTML, CSS | Extension popup |
-| Manifest V3, Chrome extension APIs | Tab access, script injection and background messaging |
-| Canvas | Convert retrieved images to JPEG |
-| jsPDF 4.2.1 | Create the PDF |
+![Google Slides Crawler popup with export options](img/gsc_image_1.png)
 
 ## Quick start
 
-### Install
+### Install the extension
 
-1. Clone the repository or download the source code.
+1. Download `google-slides-crawler-v1.0.zip` from [Releases](https://github.com/DatIT-026/google_slides_crawler/releases/tag/v1.0) and extract it.
+2. Open `chrome://extensions/` in Chrome or `edge://extensions/` in Edge.
+3. Enable **Developer mode**, click **Load unpacked** and select the extracted `gsc-ext-v1` folder containing `manifest.json`.
 
-   ```bash
-   git clone https://github.com/DatIT-026/google_slides_crawler.git
-   ```
+To run the extension from source, clone the repository and select the repository root in step 3. No build step or npm install is required.
 
-2. Open `chrome://extensions/` in Chrome or `edge://extensions/` in Microsoft Edge.
-3. Enable **Developer mode**, click **Load unpacked**, and select the folder containing `manifest.json`.
-
-No npm installation or build step is required to load the extension.
+```bash
+git clone https://github.com/DatIT-026/google_slides_crawler.git
+```
 
 ### Export a presentation
 
-1. Open a Google Slides presentation that you have permission to export.
-2. Change the URL from the editing view to the HTML presentation view.
+1. Open a presentation that you have permission to export.
+2. In the address bar, replace `/edit` and everything after it with `/htmlpresent`, then press **Enter**.
 
    ```text
-   https://docs.google.com/presentation/d/PRESENTATION_ID/edit
+   https://docs.google.com/presentation/d/PRESENTATION_ID/edit#slide=id.p
    https://docs.google.com/presentation/d/PRESENTATION_ID/htmlpresent
    ```
 
-3. Open the extension popup and wait for the slide count.
-4. Choose whether to include slide notes, then click **Export PDF**.
-5. Wait for the browser to begin downloading the PDF. Open it and check the slides and notes.
+3. Open the GSC popup and check the slide count. If it looks low, scroll through the presentation and reopen the popup.
+4. Leave **Include slide notes** checked to keep speaker notes, or clear it to omit them.
+5. Click **Export PDF**. Keep the presentation tab open until the download starts.
 
-If no slides are found, scroll through the HTML presentation page and reopen the popup. If scanning fails, refresh the page and try again.
-
-## How it works
-
-GSC uses an MVC-style structure to separate the user interface, coordination and export logic.
-
-```mermaid
-flowchart LR
-    U[User] --> V[Popup]
-    V --> E[Slide extractor]
-    E --> V
-    V --> C[Background service worker]
-    C --> P[PDF builder]
-    G[Google Slides HTML page and images] --> E
-    G --> P
-    P --> D[Local PDF download]
-    P --> C
-    C --> V
-```
-
-The popup scans the active tab and passes the extracted data and the selected note option to the background service worker. The worker injects jsPDF, the font data and the PDF builder. The builder runs in the tab, retrieves the images, writes the PDF and sends status messages back to the popup.
-
-## Repository structure
-
-```text
-google_slides_crawler/
-├── assets/
-│   ├── fonts/
-│   ├── icons/
-│   └── lib/
-├── img/
-├── src/
-│   ├── controller/
-│   │   └── background.js
-│   ├── model/
-│   │   ├── slide_extractor.js
-│   │   └── pdf_builder.js
-│   └── view/
-│       ├── popup.html
-│       └── popup.js
-├── docs/
-├── tests/
-├── manifest.json
-├── LICENSE
-└── README.md
-```
+The popup shows export progress. GSC uses the presentation title as the PDF filename. Each numbered slide starts on a new portrait page, and long notes continue on additional pages.
 
 ## Documentation
 
+These documents describe GSC 1.0.3. The requirements were documented after the initial implementation.
+
 | Document | Contents |
 | --- | --- |
-| [Business analysis](docs/business-analysis.md) | Problem, users, scope, workflow and use case |
-| [Requirements](docs/requirements.md) | Functional requirements, business rules, user stories and acceptance criteria |
-| [Architecture](docs/architecture.md) | Module responsibilities, sequence diagram and data flow |
-| [Test cases](docs/test-cases.md) | Manual test plan, requirement traceability and offline validation |
+| [Business analysis](docs/business-analysis.md) | Study needs, project scope and the export workflow |
+| [Requirements](docs/requirements.md) | User stories, business rules and acceptance criteria |
+| [Test cases](docs/test-cases.md) | Manual checks, test results and links to requirements |
+| [Architecture](docs/architecture.md) | Module responsibilities, data flow and sequence diagram |
 
-The documents describe the code in version 1.0.3, rather than a proposed new version. They were prepared retrospectively from the implementation.
+## How it works
+
+GSC builds the PDF in the presentation tab. It needs access to the slide images during export, but the downloaded PDF can be read offline. No separate backend, database or Google Cloud API key is required.
+
+```mermaid
+flowchart TD
+    A[Open the popup] --> B[Read slide URLs and notes from the HTML view]
+    B --> C{Any slide URLs found?}
+    C -->|No| D[Keep export disabled]
+    C -->|Yes| E[Show slide count]
+    E --> F[Choose whether to include notes and click Export PDF]
+    F --> G[Fetch slide images]
+    G --> H[Build the PDF in slide order]
+    H --> J[Start the download]
+```
+
+The JavaScript code follows an MVC-style structure.
+
+- **View** (`src/view/`) displays the slide count, export options and progress in the HTML popup.
+- **Controller** (`src/controller/background.js`) loads the PDF scripts into the active tab and relays progress updates to the popup using Manifest V3 extension APIs.
+- **Model** (`src/model/`) extracts slide data and builds the PDF. The builder fetches images with up to six concurrent workers, converts them to JPEG with Canvas and assembles the pages in order with jsPDF.
 
 ## Testing
 
-Run the offline checks with Node.js (no npm dependencies):
+Run the offline checks from the repository root with Node.js. The release ZIP does not include the test suite.
 
 ```bash
 node tests/source-smoke.cjs
 ```
 
-These checks use simulated Google Slides data and browser APIs with the bundled jsPDF library. They do not replace testing in Chrome or Edge with a real presentation. See the [test cases](docs/test-cases.md) for the manual checklist and current results.
+The checks use the bundled jsPDF library with simulated slide data, image requests and browser APIs. Use the [manual test cases](docs/test-cases.md) to verify the extension with a real presentation in Chrome or Edge.
 
-## Current limitations
+## Known limitations
 
-- Export depends on the HTML presentation layout, image availability and the current browser session.
-- Slide content is stored as images. It is not converted into searchable slide text or an editable presentation.
-- The slide count is based on collected non-empty image URLs. A slide without an image URL may be omitted; note alignment may be affected.
-- Each collected slide starts on a new PDF page. The visible **One slide per page** switch is not wired to the export logic in this version.
-- Disabling speaker notes removes their content, but the `Note:` label remains.
-- Closing the popup does not itself stop the builder, but closing or navigating away from the presentation tab can interrupt an export. Persistent job tracking is not implemented.
+| Situation | What happens in GSC 1.0.3 |
+| --- | --- |
+| A slide has no image URL in the HTML view | GSC skips the slide. Later notes may appear under the wrong slides. |
+| An image URL exists but the image fails to load or decode | The PDF shows `[Image unavailable]` in place of the image and keeps the slide in sequence. |
+| **Include slide notes** is off | The note text is omitted, but the `Note:` label remains. |
+| **One slide per page** is off | The switch has no effect. Each slide still starts on a new page. |
+| The presentation tab closes or navigates away | The export may stop. Closing only the popup leaves the export running. |
+
+Slide text is part of the exported image and cannot be searched as PDF text. Changes to the Google Slides HTML layout may affect slide detection.
 
 ## License and responsible use
 
-Project source uses GNU GPL v3; see [LICENSE](LICENSE) and the original FireHelper Team copyright notices. Third-party libraries and font files have their own terms. The redistribution rights for the bundled Arial font files should be confirmed before distributing a new extension package.
+The project source is available under the [GNU General Public License](LICENSE). See the FireHelper Team copyright notices in the source files. Third-party libraries and fonts have separate terms. Check redistribution rights for the bundled Arial fonts before distributing a new package.
 
-Only export and share presentations when you have permission to do so. GSC is not affiliated with Google.
+Only export and share presentations with permission. GSC is not affiliated with Google.
 
 ## Author
 
-**Ha Nguyen Tien Dat** ([DatIT-026](https://github.com/DatIT-026))
-
-Developed independently as a personal project under the FireHelper Team name.
+[Ha Nguyen Tien Dat](https://github.com/DatIT-026) developed GSC independently under the name FireHelper Team.

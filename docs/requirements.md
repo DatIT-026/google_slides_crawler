@@ -66,4 +66,4 @@ BR-05 does not imply a global export lock. Reopening the popup or starting anoth
 | GAP-04 | Script injection in the background worker lacks an outer error handler and exports have no persistent job ID. | A failed injection may leave the popup waiting; closing and reopening the popup may lose status or allow another export. |
 | GAP-05 | The builder sets a fixed image width and caps the image height. | Very tall images can be compressed vertically instead of being fitted proportionally. |
 
-These are known implementation limits, not completed features or reported user incidents. No behavior is changed by this documentation update.
+These are known implementation limits, not completed features or reported user incidents.

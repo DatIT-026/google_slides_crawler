@@ -4,7 +4,7 @@
 
 **Baseline:** GSC 1.0.3, source commit `db8c3f8`.
 
-This document describes the existing extension. It was documented after development from the source code and the project use case. It is not a record of interviews, surveys or client approval.
+This analysis is based on the existing implementation of GSC 1.0.3. It is not a record of interviews, surveys or client approval.
 
 ## 1. Problem statement
 
